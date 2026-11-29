@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VELOCITY</title>
+<meta name="description" content="VELOCITY: a browser rhythm game where you fly a physics core through the music.">
+<meta name="theme-color" content="#222226">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Cpath fill=%27%233ddc84%27 d=%27M0 0h22l10 16-10 16H0l10-16z%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="css/main.css?v=6">
+<link rel="stylesheet" href="css/game.css?v=7">
+</head>
+<body data-s="menu">
+<div id="bgfx"></div>
+<canvas id="viz"></canvas>
+
+<div id="gate"><div id="gatebox"><div class="mark"></div><h1>VELOCITY</h1><p>Sound on for the full experience.</p><button class="btn" id="start">Tap to start</button></div></div>
+
+<header id="tb">
+  <div class="tl"><button class="ib" data-act="home" data-i="home" aria-label="Home"></button><button class="ib" data-act="modes" data-i="modes" aria-label="Modes"></button></div>
+  <div class="tr">
+    <button class="ib" data-act="notif" data-i="bell" aria-label="Notifications"><u></u></button>
+    <button class="ib" data-act="logs" data-i="logs" aria-label="Dev logs"></button>
+    <button class="ib" data-act="board" data-i="board" aria-label="Leaderboard"></button>
+    <button class="ib" data-act="chat" data-i="chat" aria-label="Global chat"></button>
+    <button class="ib" data-act="music" data-i="music" aria-label="Music settings"></button>
+    <button id="prof" data-act="profile"><span class="av" id="av">P</span><b id="pname">Player</b></button>
+  </div>
+</header>
+<div id="drawer"><h3 id="dt"></h3><div id="db"></div></div>
+
+<!-- MAIN MENU -->
+<section class="screen on" id="menu">
+  <div class="mwrap">
+    <div class="mband">
+      <nav class="mm">
+        <button class="m1" data-go="songs" data-i="play">Play</button>
+        <div id="logo"><div class="mark" id="mark"></div></div>
+        <button class="m2" data-go="soon" data-t="Chart Editor" data-i="edit">Edit</button>
+        <button class="m3" data-go="soon" data-t="Explore" data-i="explore">Explore</button>
+        <button class="m4" data-go="settings" data-i="tune">Settings</button>
+      </nav>
+    </div>
+  </div>
+</section>
+
+<!-- SONG SELECT -->
+<section class="screen" id="songs">
+  <div class="ss-bg" id="sbg"></div>
+  <div class="ss">
+    <aside class="ss-l" id="detail"></aside>
+    <div class="ss-r">
+      <div class="ss-tools">
+        <input id="q" type="search" placeholder="Search songs..." autocomplete="off" aria-label="Search songs"><span id="qn" class="mu"></span>
+        <div class="seg" id="sortseg"><button data-v="def">Default</button><button data-v="title">Title</button><button data-v="bpm">BPM</button><button data-v="rating">Rating</button></div>
+        <div class="seg" id="srcseg"></div>
+      </div>
+      <div class="ss-list" id="list"></div>
+    </div>
+  </div>
+  <nav class="ss-bar">
+    <button class="sb b0" data-go="menu" data-i="back">Back</button>
+    <div class="sb-sp"></div>
+    <button class="sb b1" id="rnd" data-i="shuffle">Random</button>
+    <button class="sb b2" data-go="skins" data-i="tune">Skins</button>
+    <button class="sb b3" id="playb" data-i="play">Play</button>
+  </nav>
+</section>
+
+<!-- NOTE SKIN EDITOR -->
+<section class="screen" id="skins">
+  <header class="top"><button class="back" data-go="settings" aria-label="Back">‹</button><h2>Note skin editor</h2></header>
+  <div class="split ed">
+    <div class="panel">
+      <h3>Presets</h3>
+      <div class="row" id="presets"></div>
+      <h3>Note colors</h3>
+      <div class="row cols">
+        <label>Note<input type="color" id="note"></label>
+        <label>Approach ring<input type="color" id="ring"></label>
+      </div>
+      <h3>Hit colors</h3>
+      <div class="row cols">
+        <label>Perfect<input type="color" id="j1"></label>
+        <label>Stable<input type="color" id="j2"></label>
+        <label>Close<input type="color" id="j3"></label>
+      </div>
+      <h3>Note shape</h3>
+      <div class="seg" id="shape"><button data-v="circle">Circle</button><button data-v="hex">Hex</button><button data-v="diamond">Diamond</button><button data-v="squircle">Squircle</button></div>
+      <h3>Note size <b id="sizev"></b></h3>
+      <input type="range" id="size" min="70" max="150">
+      <h3>Ring thickness <b id="ringv"></b></h3>
+      <input type="range" id="ringw" min="2" max="14">
+      <button class="btn alt" id="reset">Reset note skin</button>
+    </div>
+    <div class="panel pv">
+      <h3>Live preview</h3>
+      <div class="pvbox">
+        <div class="stage"><div class="ap"></div><div class="tgt"></div></div>
+        <div class="row"><span class="chip j1">PERFECT</span><span class="chip j2">STABLE</span><span class="chip j3">CLOSE</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SETTINGS -->
+<section class="screen" id="settings">
+  <header class="top"><button class="back" data-go="menu" aria-label="Back">‹</button><h2>Settings</h2></header>
+  <div class="panel one">
+    <h3>Music volume <b id="volv"></b></h3>
+    <input type="range" id="vol" min="0" max="100">
+    <h3>Audio offset <b id="offv"></b></h3>
+    <input type="range" id="off" min="-200" max="200" step="5">
+    <p class="mu">Shifts when notes are judged, in milliseconds. Raise it if you tend to hit late, lower it if you tend to hit early. The +/- ms under non-perfect hits shows which way you lean.</p>
+    <h3>Player speed <b id="feelv"></b></h3>
+    <input type="range" id="feel" min="60" max="180">
+    <p class="mu">How fast your core accelerates and moves. 100% is the default feel.</p>
+    <h3>Customize</h3>
+    <button class="lk" data-go="skins"><b>Note skin editor</b><small>Colors, shape and size of your notes</small></button>
+    <button class="lk" data-go="visual"><b>VELOCITY Visualizer</b><small>Bars, shockwaves and particles</small></button>
+  </div>
+</section>
+
+<!-- VISUALIZER -->
+<section class="screen" id="visual">
+  <div id="vui" class="panel">
+    <h3>VELOCITY Visualizer</h3>
+    <div class="seg" id="vstyle"><button data-v="bars">Bars</button><button data-v="dots">Dots</button></div>
+    <div class="seg" id="fx"><button data-v="wave">Shockwaves</button><button data-v="part">Particles</button><button data-v="floor">Floor</button></div>
+    <h3>Intensity <b id="intv"></b></h3>
+    <input type="range" id="int" min="50" max="200">
+    <button class="btn alt" data-go="settings">Back to settings</button>
+  </div>
+</section>
+
+<!-- COMING SOON -->
+<section class="screen" id="soon">
+  <header class="top"><button class="back" data-go="menu" aria-label="Back">‹</button><h2 id="soont">Coming soon</h2></header>
+  <div class="panel one"><h3>Coming soon</h3><p class="mu">This part is on the roadmap and not built yet.</p></div>
+</section>
+
+<!-- GAME -->
+<section class="screen" id="game">
+  <canvas id="gc"></canvas>
+  <div id="gprog"><i></i></div>
+  <div id="ghud"><div id="gtitle"></div><div id="gtime">0:00</div></div>
+  <div id="gstat"><div id="gscore">0</div><div id="gacc">100.00%</div></div>
+  <div id="gcombo"></div>
+  <div id="ghp"><div id="ghpt">HP 100%</div><div class="bar"><u></u><i></i></div></div>
+  <div id="gins" class="s0"><div class="il"><b id="gist">STABLE</b><span id="gisp">0%</span></div><div class="bar"><i></i><s style="left:25%"></s><s style="left:50%"></s></div></div>
+  <div id="gcrt"></div>
+  <div id="gsys"><h2>SYSTEM DESTABILIZED</h2><p>ALL PLAYER SYSTEMS TEMPORARILY DISABLED</p><div id="gsysc">7.0s</div><small>RECOVERY</small></div>
+  <div id="ghaz"></div>
+  <div id="gdbg"></div>
+  <div id="gcount"></div>
+  <div class="gov off" id="gpause"><h2 id="gpt">Paused</h2><p class="mu" id="gpd"></p><ul class="tips" id="gtips"></ul>
+    <div class="gbtn"><button class="btn rv" id="gres">Resume</button><button class="btn alt rv" id="grst">Restart</button><button class="btn alt rv" id="gquit">Quit</button></div></div>
+  <div class="gov off" id="gtut"><h2>How to play</h2><ul class="tips" id="ttips"></ul>
+    <div class="gbtn"><button class="btn rv" id="gtgo">Got it</button><button class="btn alt rv" id="gtback">Back</button></div></div>
+  <div class="rs off" id="gresult"><div class="rs-card">
+    <div class="rs-top rv"><div class="rs-rank" id="rrank">S</div><div><h2 id="rtitle"></h2><p class="mu" id="rsub"></p></div></div>
+    <div class="rs-big rv"><div><small>Score</small><b id="rscore">0</b></div><div><small>Accuracy</small><b id="racc"></b></div><div><small>Max combo</small><b id="rcombo"></b></div></div>
+    <div class="rs-judge" id="rjudge"></div>
+    <div class="rs-more" id="rmore"></div>
+    <div id="rnew" class="rv">★ NEW BEST</div>
+    <div class="gbtn"><button class="btn rv" id="rretry">Retry</button><button class="btn alt rv" id="rsongs">Song select</button></div>
+  </div></div>
+</section>
+
+<div id="toast"></div>
+<script src="js/main.js?v=8"></script>
+<script src="js/game.js?v=9"></script>
+</body>
+</html>
