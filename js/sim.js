@@ -14,7 +14,7 @@ function env(W, H, tut) {
   const osc = () => ({ type: '', frequency: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {}, start() {}, stop() {} });
   const gain = () => ({ gain: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} });
   const ac = { get currentTime() { return E.ac; }, outputLatency: 0, resume() { return { then(f) { f(); } }; }, suspend() {}, createOscillator: osc, createGain: gain };
-  const V = { audio: () => ({ ctx: ac, master: {} }), offset: () => 0, feel: () => 100, skin: () => SKIN, playSong: (s, d) => E.ac + d, go() {}, toast() {}, setBest() {}, getBest() { return null; }, refresh() {} };
+  const V = { audio: () => ({ ctx: ac, master: {} }), offset: () => 0, feel: () => 100, skin: () => SKIN, playSong: (s, d) => E.ac + d, go() {}, toast() {}, setBest() {}, getBest() { return null; }, refresh() {}, submit(s, d, r) { (E.subs = E.subs || []).push([s.t, d, r]); } };
   const sb = { window: { VEL: V }, document: { querySelector: el, body: { dataset: { s: 'game' } }, hidden: false, addEventListener(k, f) { E.wh[k] = f; } }, performance: { now: () => E.now }, requestAnimationFrame: f => { E.raf = f; return 1; }, cancelAnimationFrame() {}, innerWidth: W, innerHeight: H, devicePixelRatio: 1, addEventListener(k, f) { E.wh[k] = f; }, Math, Date, console, setTimeout: f => { E.tq.push(f); return E.tq.length; }, clearTimeout() {}, localStorage: { getItem: () => (tut ? null : '1'), setItem() {} } };
   vm.createContext(sb); vm.runInContext(SRC, sb);
   E.G = sb.window.VelocityGame; E.sb = sb; E.el = el; return E;
@@ -121,7 +121,9 @@ if (mode === 'flow') {
   ok('causing a lockout costs HP', st.hp === 100 - r.G.config.lockHp);
   r.fr(60 * 4); ok('song ends during the lockout -> results', st.state === 'done' && !r.has('#gresult', 'off'));
   ok('lockout greyscale is cleared on the results screen', !r.has('#game', 'lock'));
+  ok('clearing a song submits the score online (chart, diff, score, combo, rank)', r.e.subs && r.e.subs.length === 1 && r.e.subs[0][0] === 'First Motion' && r.e.subs[0][1] === 1 && typeof r.e.subs[0][2].s === 'number' && typeof r.e.subs[0][2].c === 'number' && /^[SABCD]$/.test(r.e.subs[0][2].r));
   for (const b of ['spam', 'shake']) { const rs = play(SONGS[0], 1, b, 1280, 720); ok('"' + b + '" bot can no longer clear a song', rs.result === 'FAIL'); }
+  r = run(false); r.G.start(SONGS[0], 1); st = r.G.state(); r.fr(240); st.hp = 0; r.fr(2); ok('game over is never submitted online', st.state === 'done' && !(r.e.subs && r.e.subs.length));
   r = run(false); r.G.start(SONGS[0], 1); st = r.G.state(); r.fr(240);
   const hn = st.chart.find(n => n.hover), pl0 = r.G.player(), mv = (x, y) => r.e.el('#game').handlers.pointermove({ clientX: x, clientY: y }), clk = (x, y) => r.e.el('#game').handlers.pointerdown({ button: 0, clientX: x, clientY: y, timeStamp: r.e.now, target: { closest: () => null } });
   st.i = st.chart.length; st.active.length = 0; st.active.push(hn); r.e.ac = st.startAt + (hn.hit - 300) / 1000; const hp0 = r.G.test.pos(hn, hn.hit - 300); mv(hp0[0], hp0[1]); r.fr(1); pl0.x = hp0[0]; pl0.y = hp0[1];

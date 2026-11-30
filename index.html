@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#222226">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Cpath fill=%27%233ddc84%27 d=%27M0 0h22l10 16-10 16H0l10-16z%27/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="css/main.css?v=6">
+<link rel="stylesheet" href="css/main.css?v=10">
 <link rel="stylesheet" href="css/game.css?v=7">
 </head>
 <body data-s="menu">
@@ -54,7 +54,7 @@
       <div class="ss-tools">
         <input id="q" type="search" placeholder="Search songs..." autocomplete="off" aria-label="Search songs"><span id="qn" class="mu"></span>
         <div class="seg" id="sortseg"><button data-v="def">Default</button><button data-v="title">Title</button><button data-v="bpm">BPM</button><button data-v="rating">Rating</button></div>
-        <div class="seg" id="srcseg"></div>
+        <div class="seg" id="srcseg"></div><div class="seg" id="devseg"></div>
       </div>
       <div class="ss-list" id="list"></div>
     </div>
@@ -134,6 +134,18 @@
   </div>
 </section>
 
+<!-- SIGN IN / ACCOUNT -->
+<section class="screen" id="account">
+  <header class="top"><button class="back" data-go="menu" aria-label="Back">‹</button><h2>Account</h2></header>
+  <div class="panel one" id="acbox"></div>
+</section>
+
+<!-- PROFILE PAGE -->
+<section class="screen" id="pfpage">
+  <header class="top"><button class="back" data-go="menu" aria-label="Back">‹</button><h2>Profile</h2></header>
+  <div class="panel one" id="pfbox"></div>
+</section>
+
 <!-- COMING SOON -->
 <section class="screen" id="soon">
   <header class="top"><button class="back" data-go="menu" aria-label="Back">‹</button><h2 id="soont">Coming soon</h2></header>
@@ -169,7 +181,12 @@
 </section>
 
 <div id="toast"></div>
-<script src="js/main.js?v=8"></script>
-<script src="js/game.js?v=9"></script>
+<!-- online layer first: supabase-js (pinned), your keys, then cloud.js. If any of it fails to load the game simply runs offline. -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="js/config.js?v=1"></script>
+<script src="js/chart.js?v=1"></script>
+<script src="js/cloud.js?v=8"></script>
+<script src="js/main.js?v=14"></script>
+<script src="js/game.js?v=10"></script>
 </body>
 </html>

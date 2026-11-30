@@ -621,6 +621,7 @@
   function finish() {
     st.state = 'done'; scr.classList.remove('lock'); V.audio().ctx.suspend();
     st.prevBest = V.getBest(st.song.t + st.diff); V.setBest(st.song.t + st.diff, { s: st.score, a: +accPct().toFixed(2), r: rankOf(false) }, st.score);
+    if (V.submit) V.submit(st.song, st.diff, { s: st.score, a: +accPct().toFixed(2), c: st.max, r: rankOf(false) });   // online leaderboard (no-op offline)
     report('Song complete', 'HP left ' + Math.ceil(st.hp) + '%', st.len, false);
   }
   function fail(ms) {

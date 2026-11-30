@@ -3,12 +3,13 @@
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
   var root = document.documentElement.style;
   function load(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v || d; } catch (e) { return d; } }
-  function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} if (window.VelCloud && VelCloud.enabled) VelCloud.scheduleSave(); }
 
   /* ---------- screens ---------- */
   function go(id) {
     $$('.screen').forEach(function (s) { s.classList.toggle('on', s.id === id); });
     document.body.dataset.s = id; closeDrawer();
+    if (id === 'account') drawAccount(); else if (id === 'pfpage') drawPage();
     if (id === 'songs') { renderDetail(); paintList(); if (innerWidth > 820) setTimeout(centre, 90); else $('.ss').scrollTop = 0; }
   }
   $$('[data-go]').forEach(function (b) { b.addEventListener('click', function () { if (b.dataset.t) $('#soont').textContent = b.dataset.t; go(b.dataset.go); }); });
@@ -88,6 +89,7 @@
   function secs(s) { var p = s.len.split(':'); return +p[0] * 60 + +p[1]; }
   function noteCount(s, k) { var beat = 60000 / s.bpm, from = beat * 8, to = secs(s) * 1000 - 3500; return to > from ? Math.ceil((to - from) / (beat * [2, 1, 1][k])) : 0; }   // mirrors the chart generator in game.js
   function slug(s) { return s.t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }                                              // score key = builtin:<slug>:<difficulty> (see the Phase 9 SQL)
+  function chartKey(s, k) { return s.remote ? (s.cids && s.cids[k]) || null : 'builtin:' + slug(s) + ':' + k; }                           // what the online leaderboard is keyed by
   function bestRank(s) { var o = 'SABCD', r = '', k, b; for (k = 0; k < 3; k++) { b = best[s.t + k]; if (b && b.r && o.indexOf(b.r) >= 0 && (r === '' || o.indexOf(b.r) < o.indexOf(r))) r = b.r; } return r; }
   function hx(r, sm) { return '<span class="hx' + (sm ? ' sm' : '') + ' r' + (r || 'N') + '">' + (r || '–') + '</span>'; }
   function hash(str) { var h = 2166136261, i; for (i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; }
@@ -142,7 +144,7 @@
       var s = SONGS[i], b = document.createElement('button');
       b.className = 'sc'; b.dataset.song = i; b.style.setProperty('--i', n); b.style.setProperty('--c', acc(s, i));
       b.innerHTML = '<div class="th">' + art(s, i, 't') + '</div><div class="tx"><b>' + esc(s.t) + '<em class="star"></em></b><small>' + esc(s.a) + ' - ' + s.bpm + ' BPM · ' + s.len + '</small></div>' +
-        '<div class="rt">' + (s.src !== 'test' ? '<em class="src" style="--sc:' + SRC[s.src][1] + '">' + SRC[s.src][0] + '</em>' : '') + hx(bestRank(s), 1) + '<div class="dd"><u></u><u></u><u></u></div></div>';
+        '<div class="rt">' + stTag(s, 1) + (s.src !== 'test' ? '<em class="src" style="--sc:' + SRC[s.src][1] + '">' + SRC[s.src][0] + '</em>' : '') + hx(bestRank(s), 1) + '<div class="dd"><u></u><u></u><u></u></div></div>';
       b.addEventListener('click', function () { pick(i); });
       list.appendChild(b);
     });
@@ -188,11 +190,12 @@
   function renderDetail() {
     var s = SONGS[sel], d = $('#detail'), g = window.VelocityGame, hp = (g && g.config && g.config.hpDrain ? g.config.hpDrain : FB.hpDrain)[dif], src = SRC[s.src] || SRC.test;
     d.style.setProperty('--c', acc(s, sel)); d.style.setProperty('--beat', (60 / s.bpm).toFixed(3) + 's'); $('#songs').style.setProperty('--c', acc(s, sel)); $('#songs').style.setProperty('--beat', (60 / s.bpm).toFixed(3) + 's');
-    d.innerHTML = '<div class="bn"><div class="art">' + art(s, sel, 'h') + '</div><div class="bt"><span class="tag" style="background:' + src[1] + '">' + src[0] + '</span><h2>' + esc(s.t) + '</h2><p>' + esc(s.a) + (s.by ? ' · charted by ' + esc(s.by) : '') + '</p></div></div>' +
+    d.innerHTML = '<div class="bn"><div class="art">' + art(s, sel, 'h') + '</div><div class="bt"><span class="tag" style="background:' + src[1] + '">' + src[0] + '</span>' + stTag(s) + '<h2>' + esc(s.t) + '</h2><p>' + esc(s.a) + (s.by ? ' · charted by ' + esc(s.by) : '') + '</p></div></div>' +
       '<div class="sr"><div><small>Notes</small><b>' + noteCount(s, dif) + '</b></div><div><small>Length</small><b>' + s.len + '</b></div><div><small>BPM</small><b>' + s.bpm + '</b></div><div><small>HP drain</small><b>' + hp + '%/s</b></div></div>' +
       '<div class="gr" id="gr"><h3 class="rh">Chart preview</h3><svg viewBox="0 0 480 66" preserveAspectRatio="none" id="grs"></svg><div class="lg" id="grl"></div></div>' +
       '<div class="diffs">' + DN.map(function (n, k) { var bk = best[s.t + k]; return '<button class="df' + (k === dif ? ' on' : '') + '" data-k="' + k + '"><b>' + n + '</b><small>★ ' + starTxt(s, k) + '</small>' + (bk && bk.r ? '<em class="rk">' + bk.r + '</em>' : '') + '</button>'; }).join('') + '</div>' +
       '<h3 class="rh">Your scores</h3><div class="rl">' + DN.map(function (n, k) { var bk = best[s.t + k], r = bk && bk.r ? bk.r : ''; return '<div class="rw' + (k === dif ? ' on' : '') + '"><span class="hx r' + (r || 'N') + '">' + (r || '–') + '</span><b>' + n + '</b><i>' + (bk ? bk.s.toLocaleString() : 'No score yet') + '</i><em>' + (bk ? bk.a + '%' : '') + '</em></div>'; }).join('') + '</div>';
+    if (dev && s.remote) d.insertAdjacentHTML('beforeend', '<div class="dv"><h3 class="rh">Dev tools</h3><div class="gbtn"><button class="btn" data-dev="pub">' + (s.status === 'published' ? 'Unpublish (make private)' : 'Publish to everyone') + '</button><button class="btn alt" data-dev="del">' + (delArm === s.id ? 'Click again to delete' : 'Delete chart') + '</button></div></div>');
     $$('.df').forEach(function (b) { b.addEventListener('click', function () { setDif(+b.dataset.k); }); });
     chartGraph();
   }
@@ -218,11 +221,19 @@
     (r.diffs || []).forEach(function (x) { if (x && x.difficulty >= 0 && x.difficulty <= 2) { st[x.difficulty] = +x.stars || 1; ids[x.difficulty] = x.id; } });
     for (k = 0; k < 3; k++) d[k] = Math.max(1, Math.min(5, Math.round(st[k] / 1.4)));
     return { t: String(r.title), a: String(r.artist || ''), bpm: +r.bpm || 120, len: Math.floor(sec / 60) + ':' + ('0' + sec % 60).slice(-2), root: 130.8, wave: 'triangle', d: d, stars: st, src: r.source === 'dev' ? 'dev' : 'custom',
-      accent: /^#[0-9a-f]{6}$/i.test(r.accent || '') ? r.accent : null, by: r.author_name || '', id: r.id, cids: ids, remote: true };
+      accent: /^#[0-9a-f]{6}$/i.test(r.accent || '') ? r.accent : null, by: r.author_name || '', id: r.id, cids: ids, remote: true, status: r.status === 'draft' || r.status === 'hidden' ? r.status : 'published' };
   }
-  function setSongs(rows) {
-    SONGS = SONGS.filter(function (s) { return !s.remote; }).concat((rows || []).map(fromRow).filter(Boolean));
-    sel = Math.min(sel, SONGS.length - 1); buildChips(); buildList(); renderDetail(); paintList();
+  var TESTS = SONGS.slice(), ONLINE = [], showTests = true, dev = false, delArm = null;     // test charts live in this file; online rows come from Supabase
+  function rebuild() {   // the test charts can be switched off site-wide by a dev, but never if that would leave the list empty
+    var keep = SONGS[sel], i;
+    SONGS = (showTests || !ONLINE.length ? TESTS : []).concat(ONLINE);
+    i = SONGS.indexOf(keep); sel = i >= 0 ? i : Math.max(0, Math.min(sel, SONGS.length - 1));
+    buildChips(); buildList(); renderDetail(); paintList(); drawDevBar();
+  }
+  function setSongs(rows) { ONLINE = (rows || []).map(fromRow).filter(Boolean); rebuild(); }
+  function stTag(s, card) {   // drafts and hidden charts are only ever sent to devs, so only devs can see these tags
+    var t = s.status === 'draft' ? ['DRAFT', '#ffd23f'] : s.status === 'hidden' ? ['HIDDEN', '#ff4d6d'] : null;
+    return !t ? '' : card ? '<em class="src" style="--sc:' + t[1] + '">' + t[0] + '</em>' : '<span class="tag" style="background:' + t[1] + '">' + t[0] + '</span>';
   }
   $('#q').addEventListener('input', function (e) { query = e.target.value; buildList(); var ord = order(); if (ord.length && ord.indexOf(sel) < 0) pick(ord[0]); else paintList(); });
   $$('#sortseg button').forEach(function (b) { b.addEventListener('click', function () { sortBy = b.dataset.v; markSeg('#sortseg', sortBy); buildList(); paintList(); }); });
@@ -231,6 +242,7 @@
   buildChips(); buildList(); markSeg('#sortseg', sortBy);
   addEventListener('keydown', function (e) {
     var scr = document.body.dataset.s, typing = e.target && e.target.tagName === 'INPUT';
+    if (e.target && e.target.closest && e.target.closest('#drawer')) { if (e.key === 'Escape') closeDrawer(); return; }   // chat and name boxes: Enter / arrows must not start or change a song
     if (e.key === 'Escape' && scr !== 'game') go(scr === 'skins' || scr === 'visual' ? 'settings' : 'menu');
     if (scr !== 'songs') return;
     if (e.key === 'ArrowDown') { e.preventDefault(); nav(1); }
@@ -367,7 +379,8 @@
   IC.back = 'M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z'; IC.shuffle = 'M10.59 9.17 5.41 4 4 5.41l5.17 5.17zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4zm.33 9.41-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04z';
   $$('[data-i]').forEach(function (b) { b.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="' + IC[b.dataset.i] + '"/></svg>'); });
   var pname = load('vel-name', 'Player');
-  function showName() { $('#pname').textContent = pname; $('#av').textContent = pname.charAt(0).toUpperCase(); }
+  function disp() { var C = window.VelCloud && VelCloud.enabled ? VelCloud : null; return (C && C.displayName && C.displayName()) || pname; }   // display name when signed in, else the offline name
+  function showName() { var n = disp(); $('#pname').textContent = n; $('#av').textContent = n.charAt(0).toUpperCase(); }
   showName();
   function it(a, b) { return '<div class="it"><b>' + a + '</b><small>' + b + '</small></div>'; }
   function row(a, b) { return '<div class="it r2"><span>' + a + '</span><span class="pt">' + b + '</span></div>'; }
@@ -375,18 +388,184 @@
     modes: { t: 'Modes', l: 1, h: it('Classic', 'Click moving targets on the beat. Available in the prototype.') + it('Survival', 'Coming later') + it('Zen', 'Coming later') },
     notif: { t: 'Notifications', h: it('Welcome to VELOCITY', 'Your note skin saves automatically.') + it('New in Settings', 'Find the Note Skin Editor and VELOCITY Visualizer under Settings.') },
     logs: { t: 'Dev logs', h: it('v1.2', 'Song select: unique cover art per song, banner and backdrop that pulse with the music, chart preview graph, rank badges, menu sounds and source tags (test / official / community). Fixes: lockout greyscale stuck on the results screen, lockouts now cost HP, clicking on hover notes no longer fills the instability meter.') + it('v1.1', 'Song select redesign: info panel, card list, search, sort, random and a slanted bottom bar. Overlay scroll fix.') + it('v1.0', 'Phase 8: results screen with ranks, first-time tutorial, step-by-step buttons and release polish.') + it('v0.8', 'Phase 4: projectiles, lasers, warning indicators and swept collisions. Notes turn white in the perfect window. Snappier player core.') + it('v0.7', 'Phase 3: faster core with momentum, friction, wall bounce, right-click dash and a player speed setting.') + it('v0.6', 'Phase 2: moving notes, judgments, score and accuracy. Style pass and menu icons.') + it('v0.5', 'Gameplay foundation: game screen, loop, audio clock and player core.') + it('v0.4', 'Dark grey topbar and menu bar, note skin editor, white bar visualizer on a color gradient.') + it('v0.3', 'Topbar, trapezoid menu and a cooler visualizer.') + it('v0.2', 'UI revamp, song select and skin editor.') + it('v0.1', 'Homepage and first moving-target prototype.') },
-    board: { t: 'Leaderboard', h: row('1. Sample One', '98.2%') + row('2. Sample Two', '95.7%') + row('3. Sample Three', '91.4%') + '<p class="mu">Sample data. Real leaderboards need online accounts.</p>' },
-    chat: { t: 'Global chat', h: '<p class="mu">Global chat needs an online backend, so it is not live yet.</p><input type="text" placeholder="Chat opens later" disabled>' },
+    board: { t: 'Leaderboard', h: '', o: function () { bdif = dif; drawBoard(); } },
+    chat: { t: 'Global chat', h: '', o: openChat, c: closeChat },
     profile: { t: 'Profile', h: '<label class="mu" for="nm">Display name</label><input type="text" id="nm" maxlength="16">' }
   };
   var cur = null;
-  function closeDrawer() { cur = null; $('#drawer').classList.remove('on'); $$('#tb .ib,#prof').forEach(function (b) { b.classList.remove('on'); }); }
+  function closeDrawer() { var old = cur && DR[cur]; cur = null; if (old && old.c) old.c(); $('#drawer').classList.remove('on'); $$('#tb .ib,#prof').forEach(function (b) { b.classList.remove('on'); }); }
   function openDrawer(k, btn) {
     if (cur === k) { closeDrawer(); return; }
     closeDrawer(); cur = k; var d = DR[k];
     $('#dt').textContent = d.t; $('#db').innerHTML = d.h; $('#drawer').classList.toggle('left', !!d.l); $('#drawer').classList.add('on'); btn.classList.add('on');
-    if (k === 'profile') { var nm = $('#nm'); nm.value = pname; nm.addEventListener('input', function () { pname = nm.value.trim() || 'Player'; save('vel-name', pname); showName(); }); }
+    if (k === 'profile') drawProfile();
+    else if (d.o) d.o();
   }
+  /* ---------- dev tools (only players listed in public.devs ever see these; the server enforces it too) ---------- */
+  function drawDevBar() { var seg = $('#devseg'); seg.innerHTML = dev ? '<button data-dev="tests" class="' + (showTests ? 'on' : '') + '">Test charts: ' + (showTests ? 'shown' : 'hidden') + '</button>' : ''; }
+  function loadOnline() {
+    var C = CL(); if (!C) return;
+    Promise.all([C.flags(), C.songs()]).then(function (a) {
+      if (a[0].ok) (a[0].data || []).forEach(function (f) { if (f.key === 'show_test_charts') showTests = f.value !== false; });
+      if (a[1].ok) ONLINE = (a[1].data || []).map(fromRow).filter(Boolean);
+      rebuild();
+    });
+  }
+  function devDone(msg) { return function (r) { if (!r.ok) { toast(r.error === 'not allowed' ? 'Only devs can do that' : 'Could not do that: ' + r.error); return; } toast(msg); loadOnline(); }; }
+  function devAct(a) {
+    var C = CL(), s = SONGS[sel]; if (!dev || !C) return;
+    if (a === 'tests') {
+      if (showTests && !ONLINE.length) { toast('Add an online chart first. The test charts stay until then.'); return; }
+      C.setFlag('show_test_charts', !showTests).then(function (r) { if (!r.ok) { toast('Could not change that: ' + r.error); return; } showTests = !showTests; toast(showTests ? 'Test charts are shown to everyone' : 'Test charts are hidden for everyone'); rebuild(); });
+      return;
+    }
+    if (!s || !s.remote) return;
+    if (a === 'del') {
+      if (delArm !== s.id) { delArm = s.id; renderDetail(); setTimeout(function () { if (delArm === s.id) { delArm = null; renderDetail(); } }, 3500); return; }
+      delArm = null; C.deleteSet(s.id).then(devDone('Chart deleted')); return;
+    }
+    if (a === 'pub') C.setStatus(s.id, s.status === 'published' ? 'draft' : 'published').then(devDone(s.status === 'published' ? 'Chart is private again' : 'Chart published for everyone'));
+  }
+  [$('#devseg'), $('#detail')].forEach(function (box) { box.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-dev]'); if (b) devAct(b.dataset.dev); }); });
+
+  /* ---------- online (all optional: with no VelCloud the game works offline exactly as before) ---------- */
+  function CL() { return window.VelCloud && VelCloud.enabled ? VelCloud : null; }
+  var OFFN = '<p class="mu">Offline mode: online features are not available right now.</p>', bdif = 1, bTok = 0, myName = '', seen = {}, offAuth = false;
+  function drawBoard() {
+    var s = SONGS[sel];
+    $('#db').innerHTML = '<div class="it"><b>' + esc(s.t) + '</b><small>' + esc(s.a || '') + '</small></div><div class="seg" id="bdseg">' + [0, 1, 2].map(function (k) { return '<button data-bd="' + k + '"' + (k === bdif ? ' class="on"' : '') + '>' + DN[k] + '</button>'; }).join('') + '</div><div id="lbrows" class="rows"></div>';
+    fillBoard();
+  }
+  function fillBoard() {
+    var C = CL(), key = chartKey(SONGS[sel], bdif), box = $('#lbrows'), tk = ++bTok;
+    if (!C) { box.innerHTML = OFFN; return; }
+    if (!key) { box.innerHTML = '<p class="mu">This chart has no online leaderboard yet.</p>'; return; }
+    box.innerHTML = '<p class="mu">Loading...</p>';
+    C.leaderboard(key, 20).then(function (r) {
+      if (tk !== bTok || cur !== 'board') return;
+      box.innerHTML = !r.ok ? '<p class="mu">Could not load the leaderboard.</p>' : !r.data || !r.data.length ? '<p class="mu">No scores yet. Be the first!</p>'
+        : r.data.map(function (x, i) { return '<div class="it r2' + (x.username === myName ? ' me' : '') + '"><span><b>' + (i + 1) + '. ' + esc(x.username) + '</b><small>' + (+x.accuracy).toFixed(2) + '% · ' + esc(x.rank) + ' · ' + (+x.max_combo) + 'x</small></span><span class="pt">' + (+x.score).toLocaleString() + '</span></div>'; }).join('');
+    });
+  }
+  var stopChat = null;
+  function addMsg(m) {
+    if (!m || m.id === undefined || seen[m.id]) return; seen[m.id] = 1;
+    var box = $('#cmsgs'), d = document.createElement('div'), n = document.createElement('b'), pin = box.scrollTop + box.clientHeight >= box.scrollHeight - 40;
+    d.className = 'cm' + (m.username === myName ? ' me' : ''); n.textContent = m.username || '?'; d.appendChild(n); d.appendChild(document.createTextNode(' ' + m.body)); box.appendChild(d);   // textContent only: chat text is user text
+    if (pin) box.scrollTop = box.scrollHeight;
+  }
+  function openChat() {
+    var C = CL(); seen = {};
+    if (!C) { $('#db').innerHTML = OFFN; return; }
+    $('#db').innerHTML = '<div id="cmsgs" class="cmsgs"><p class="mu">Loading...</p></div><input type="text" id="cin" maxlength="200" placeholder="Say something and press Enter" autocomplete="off">';
+    var box = $('#cmsgs');
+    C.chatRecent(50).then(function (r) {
+      if (cur !== 'chat') return; box.innerHTML = '';
+      if (!r.ok) { box.innerHTML = '<p class="mu">Could not load the chat.</p>'; return; }
+      if (!r.data.length) box.innerHTML = '<p class="mu">No messages yet. Say hi!</p>';
+      r.data.forEach(addMsg); box.scrollTop = box.scrollHeight;
+    });
+    stopChat = C.chatListen(function (m) { if (cur !== 'chat') return; var e = box.querySelector('.mu'); if (e && e.parentNode === box) box.innerHTML = ''; addMsg(m); });
+    $('#cin').addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return; var v = this.value.trim(); if (!v) return; this.value = '';
+      C.chatSend(v).then(function (r) { if (!r.ok) toast(/slow down/i.test(r.error) ? 'Slow down a little' : C.me() ? 'Could not send your message' : 'Chat is not available right now'); });
+    });
+  }
+  function closeChat() { if (stopChat) { stopChat(); stopChat = null; } }
+  function maskMail(m) { var i = String(m).indexOf('@'); return i < 2 ? m : m.charAt(0) + '***' + m.slice(i); }
+  function kv(a, b, act) { return '<div class="kv"><span><small>' + a + '</small><b>' + esc(b) + '</b></span>' + (act ? '<button class="btn alt sm" data-pf="' + act + '">Copy</button>' : '') + '</div>'; }
+  function who() { return myName || pname; }
+  function drawProfile() {
+    var C = CL(), me = C && C.me();
+    if (!C || !me) {   // offline (or not connected yet): the name only lives on this device
+      $('#db').innerHTML = '<label class="mu" for="nm">Display name</label><input type="text" id="nm" maxlength="16">' + (C ? '<p class="mu">Could not connect your online account' + (C.error() ? ': ' + esc(C.error()) : '. Try again in a moment.') + '</p><button class="btn" data-pf="retry">Try again</button><button class="btn alt" data-pf="signin">Sign in with an existing account</button>' : '');
+      var nm = $('#nm'); nm.value = pname; nm.addEventListener('input', function () { pname = nm.value.trim() || 'Player'; save('vel-name', pname); showName(); }); return;
+    }
+    $('#db').innerHTML = (C.displayName && C.displayName() ? '<div class="kv"><span><small>Display name</small><b>' + esc(C.displayName()) + '</b></span></div>' : '') + '<div class="kv"><span><small>User</small><b>@' + esc(who()) + '</b></span></div>' + kv('User ID', me.id, 'copy') +
+      '<button class="btn" data-pf="view">View my profile</button>' +
+      (me.is_anonymous ? '<p class="mu">You are playing as a guest. Sign in to keep your progress on any device.</p><button class="btn alt" data-pf="signin">Sign in / Create account</button>' : '<p class="mu">Signed in as @' + esc(who()) + '</p>');
+  }
+  function copyText(t) {
+    var ok = function () { toast('Copied'); }, bad = function () { toast('Could not copy. Select it and copy by hand.'); };
+    try { if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t).then(ok, bad); return; } } catch (e) {}
+    bad();
+  }
+  function pfAct(a) {
+    var C = CL(), me = C && C.me();
+    if (a === 'copy' && me) copyText(me.id);
+    else if (a === 'view') go('pfpage');
+    else if (a === 'retry' && C) C.start().then(function () { if (cur === 'profile') drawProfile(); });
+    else if (a === 'signin') { ac = { tab: 'create', u: '', d: '' }; go('account'); }
+    else if (a === 'savename' && C) C.setUsername($('#pfnm').value.trim()).then(function (r) { toast(r.ok ? 'Name saved' : r.error); if (r.ok) drawPage(); });
+    else if (a === 'savedisp' && C) C.setDisplayName($('#pfdn').value.trim()).then(function (r) { toast(r.ok ? 'Display name saved' : r.error); if (r.ok) { showName(); drawPage(); } });
+    else if (a === 'signout' && C) C.signOut().then(function () { toast('Signed out. You are playing as a new guest.'); go('menu'); });
+  }
+  /* profile page */
+  function drawPage() {
+    var C = CL(), me = C && C.me(), box = $('#pfbox'), rk = { S: 0, A: 0, B: 0, C: 0, D: 0 }, top = 0, n = 0, joined = '', dn = C && C.displayName ? C.displayName() : '';
+    Object.keys(best).forEach(function (k) { var b = best[k]; if (!b) return; n++; rk[b.r] = (rk[b.r] || 0) + 1; top = Math.max(top, +b.s || 0); });
+    try { joined = me && me.created_at ? new Date(me.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : ''; } catch (e) {}
+    box.innerHTML = '<div class="pc"><span class="av big">' + esc(who().charAt(0).toUpperCase()) + '</span><div><h3 class="pn">' + (dn ? esc(dn) : '@' + esc(who())) + '</h3><small class="mu">' + (!me ? 'Offline: this profile lives on this device' : me.is_anonymous ? 'Guest account' : (dn ? '@' + esc(who()) + ' · ' : '') + 'Player account') + '</small></div></div>' +
+      (me ? kv('User ID', me.id, 'copy') + (joined ? kv('Joined', joined) : '') + (me && !me.is_anonymous && C && C.recoveryEmail && C.recoveryEmail() ? kv('Recovery email', maskMail(C.recoveryEmail())) : '') : '') +
+      '<h3>Your stats</h3><div class="stats"><div class="kv"><span><small>Charts played</small><b>' + n + '</b></span></div><div class="kv"><span><small>Top score</small><b>' + top.toLocaleString() + '</b></span></div></div>' +
+      '<div class="rks">' + ['S', 'A', 'B', 'C', 'D'].map(function (r) { return '<div class="rkc"><span class="hx sm r' + r + '">' + r + '</span><b>' + (rk[r] || 0) + '</b></div>'; }).join('') + '</div>' +
+      (me && me.is_anonymous ? '<h3>Online name</h3><input type="text" id="pfnm" maxlength="16" value="' + esc(who()) + '"><button class="btn" data-pf="savename">Save name</button>' : me ? '<h3>Display name</h3><input type="text" id="pfdn" maxlength="20" value="' + esc(dn) + '"><button class="btn" data-pf="savedisp">Save display name</button>' : '') +
+      (me && me.is_anonymous ? '<p class="mu">Guest progress only lives in this browser. Create an account to keep it.</p><button class="btn alt" data-pf="signin">Sign in / Create account</button>' : me ? '<button class="btn alt" data-pf="signout">Sign out</button>' : '');
+  }
+  /* sign in / create account: username + display name + password (with a strength bar) */
+  var ac = { tab: 'create', u: '', d: '' }, acKey = '';
+  function fld(id, label, type, extra, hint) { return '<label class="mu" for="' + id + '">' + label + '</label><input type="' + type + '" id="' + id + '" ' + extra + ' autocapitalize="none" spellcheck="false"><small class="fh" id="h' + id + '">' + (hint || '') + '</small>'; }
+  function drawAccount() {
+    var C = CL(), me = C && C.me(), box = $('#acbox'); acKey = me ? me.id + (me.is_anonymous ? 'g' : 'a') : '';
+    if (!C) { box.innerHTML = '<h3>Sign in</h3>' + OFFN; return; }
+    var note = me ? '' : '<p class="mu">Could not start a guest session' + (C.error() ? ': ' + esc(C.error()) : '') + '. You can still create an account or sign in.</p><button class="btn alt sm" data-ac="retry">Try again</button>';
+    if (me && !me.is_anonymous) { box.innerHTML = '<h3>You are signed in</h3><p class="mu">Signed in as @' + esc(who()) + '</p><button class="btn" data-ac="profile">View my profile</button>'; return; }
+    var tabs = '<div class="seg" id="actabs"><button data-ac="tab-create" class="' + (ac.tab === 'create' ? 'on' : '') + '">Create account</button><button data-ac="tab-signin" class="' + (ac.tab === 'signin' ? 'on' : '') + '">Sign in</button></div>', h;
+    if (ac.tab === 'signin') h = tabs + '<h3>Sign in</h3><p class="mu">Welcome back. Use the username and password you created.' + (me ? ' Scores you set online as this guest stay with the guest account. The best scores saved on this device are merged into your account.' : '') + '</p>' + fld('acu', 'Username', 'text', 'maxlength="16" autocomplete="username"') + fld('acp', 'Password', 'password', 'maxlength="72" autocomplete="current-password"') + '<button class="btn" data-ac="signin">Sign in</button><button class="btn alt sm" data-ac="peek">Show / hide password</button><p class="mu" id="acmsg"></p>';
+    else h = tabs + '<h3>Create your account</h3><p class="mu">Your progress and settings follow you to every device. ' + (me ? 'Your guest scores come with you.' : '') + '</p>' +
+      fld('acu', 'Username', 'text', 'maxlength="16" autocomplete="username" placeholder="neonrider42"', 'Lowercase letters and numbers only, 3-16 characters') +
+      fld('acd', 'Display name', 'text', 'maxlength="20" autocomplete="nickname" placeholder="Neon Rider!"', 'Capitals and simple symbols are fine, 2-20 characters') +
+      fld('ace', C.emailRequired ? 'Email' : 'Email (optional)', 'email', 'maxlength="254" autocomplete="email" inputmode="email" placeholder="you@example.com"', C.emailRequired ? 'Needed to recover your account' : 'Used to recover your account. You can skip it') +
+      fld('acp', 'Password', 'password', 'maxlength="72" autocomplete="new-password"', '') +
+      '<div class="pwm" id="pwm" data-l="-1"><div class="pwb"><i id="pwf"></i></div><b id="pwl"></b></div><small class="fh" id="pwh">At least 8 characters</small>' +
+      fld('acc', 'Confirm password', 'password', 'maxlength="72" autocomplete="new-password"', '') +
+      '<button class="btn" data-ac="create">Create account</button><button class="btn alt sm" data-ac="peek">Show / hide password</button><p class="mu" id="acmsg"></p><p class="mu">Resetting a password by email is not switched on yet, so pick a password you will remember.</p>';
+    box.innerHTML = note + h + '<button class="btn alt" data-ac="guest">Keep playing as a guest</button>';
+    if ($('#acu')) $('#acu').value = ac.u; if ($('#acd')) $('#acd').value = ac.d; if ($('#ace')) $('#ace').value = ac.e || ''; acInput();
+  }
+  function hint(id, bad, text) { var e = $('#h' + id); if (!e) return; e.textContent = text; e.className = 'fh' + (bad ? ' bad' : ''); }
+  function acInput() {   // live checks while typing: lowercase the username, rate the password, compare the confirmation
+    var C = CL(), u = $('#acu'), d = $('#acd'), p = $('#acp'), c = $('#acc'); if (!C || !u) return;
+    u.value = String(u.value).toLowerCase(); ac.u = u.value; if (d) ac.d = d.value;
+    if (ac.tab !== 'create') return;
+    var R = C.rules, e;
+    if (u.value) { e = R.username(u.value); hint('acu', !!e, e || 'Looks good'); } else hint('acu', false, 'Lowercase letters and numbers only, 3-16 characters');
+    if (d.value) { e = R.displayName(d.value); hint('acd', !!e, e || 'Looks good'); } else hint('acd', false, 'Capitals and simple symbols are fine, 2-20 characters');
+    var em = $('#ace'); if (em) { ac.e = em.value; var ev = em.value.trim(); if (ev) { e = R.email(ev); hint('ace', !!e, e || 'Looks good'); } else hint('ace', false, C.emailRequired ? 'Needed to recover your account' : 'Used to recover your account. You can skip it'); }
+    var st = R.strength(p.value, u.value), m = $('#pwm'); m.dataset.l = String(p.value ? st.level : -1); $('#pwf').style.width = (p.value ? st.score : 0) + '%'; $('#pwl').textContent = p.value ? st.label : '';
+    e = p.value && R.password(p.value); $('#pwh').textContent = e || st.hint; $('#pwh').className = 'fh' + (e || (p.value && st.level === 0) ? ' bad' : '');
+    if (c.value) hint('acc', c.value !== p.value, c.value !== p.value ? 'The passwords do not match' : 'Passwords match'); else hint('acc', false, '');
+  }
+  function acMsg(t) { var m = $('#acmsg'); if (m) m.textContent = t || ''; }
+  function acAct(a) {
+    var C = CL(); if (!C) return;
+    if (a === 'guest') { go('menu'); return; }
+    if (a === 'profile') { go('pfpage'); return; }
+    if (a === 'retry') { C.start().then(drawAccount); return; }
+    if (a === 'tab-create' || a === 'tab-signin') { ac.tab = a === 'tab-create' ? 'create' : 'signin'; drawAccount(); return; }
+    if (a === 'peek') { ['#acp', '#acc'].forEach(function (q) { var f = $(q); if (f) f.type = f.type === 'password' ? 'text' : 'password'; }); return; }
+    if (a === 'create') { acMsg('Creating your account...'); C.createAccount({ username: $('#acu').value.trim(), display: $('#acd').value.trim(), email: $('#ace') ? $('#ace').value.trim() : '', password: $('#acp').value, confirm: $('#acc').value }).then(function (r) { if (!r.ok) { acMsg(r.error); if (r.taken) hint('acu', true, 'That username is taken'); return; } ac = { tab: 'create', u: '', d: '' }; showName(); toast('Account created'); go('pfpage'); }); }
+    else if (a === 'signin') { acMsg('Signing in...'); C.signIn($('#acu').value.trim().toLowerCase(), $('#acp').value).then(function (r) { if (!r.ok) { acMsg(r.error); return; } ac = { tab: 'create', u: '', d: '' }; showName(); toast('Signed in'); go('pfpage'); }); }
+  }
+  $('#db').addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-pf]'); if (t) { pfAct(t.dataset.pf); return; }
+    var b = e.target.closest && e.target.closest('[data-bd]'); if (!b) return;
+    bdif = +b.dataset.bd; $$('#bdseg button').forEach(function (x) { x.classList.toggle('on', x.dataset.bd === b.dataset.bd); }); fillBoard();
+  });
+  $('#pfbox').addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('[data-pf]'); if (t) pfAct(t.dataset.pf); });
+  $('#acbox').addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('[data-ac]'); if (t) acAct(t.dataset.ac); });
+  $('#acbox').addEventListener('input', acInput);
+  $('#acbox').addEventListener('keydown', function (e) { if (e.key === 'Enter') acAct(ac.tab === 'signin' ? 'signin' : 'create'); });
   $$('[data-act]').forEach(function (b) {
     b.addEventListener('click', function (e) {
       e.stopPropagation(); var a = b.dataset.act;
@@ -407,10 +586,32 @@
     getBest: function (k) { return best[k] || null; },
     setBest: function (k, v) { if (!best[k] || v.s > best[k].s) { best[k] = v; save('vel-best', best); } },
     setSongs: setSongs,
+    submit: function (s, k, r) {
+      var C = CL(), key = chartKey(s, k); if (!C || !C.me() || !key || (s.status && s.status !== 'published')) return;
+      C.submitScore({ key: key, score: r.s, accuracy: r.a, combo: r.c, rank: r.r }).then(function (x) { if (!x.ok) console.warn('[cloud] score not submitted:', x.error); toast(x.ok ? 'Score submitted online' : 'Could not submit online. Your score is saved on this device.'); });
+    },
+    drawer: function (k) { openDrawer(k, document.querySelector('[data-act="' + k + '"]')); },
     refresh: function () { buildList(); pick(sel, true); }
   };
 
   /* ---------- start ---------- */
   $('#start').addEventListener('click', function () { initAudio(); $('#gate').classList.add('off'); });
   applySkin(); pick(0); go('menu'); requestAnimationFrame(frame);
+
+  /* ---------- go online (skipped entirely when js/config.js has no keys or Supabase can not be reached) ---------- */
+  function goOnline() {
+    if (!CL()) return;
+    VelCloud.on('dev', function (d) { dev = !!d; loadOnline(); });
+    VelCloud.on('profile', function (n) {
+      myName = n; var local = pname;
+      if (/^player_[0-9a-f]{8}$/.test(n) && local !== 'Player' && /^[A-Za-z0-9_]{3,16}$/.test(local) && local !== n) VelCloud.setUsername(local);   // first visit: keep the name chosen offline
+      else { pname = n; save('vel-name', n); showName(); }
+    });
+    VelCloud.on('signed-out', function () { best = load('vel-best', {}); pname = 'Player'; myName = ''; showName(); buildList(); pick(sel, true); });
+    VelCloud.on('auth', function () { showName(); if (document.body.dataset.s === 'account') { var m = VelCloud.me(), k = m ? m.id + (m.is_anonymous ? 'g' : 'a') : ''; if (k !== acKey) drawAccount(); } else if (document.body.dataset.s === 'pfpage') drawPage(); });
+    VelCloud.on('save-pulled', function () { best = load('vel-best', {}); buildList(); pick(sel, true); });
+    loadOnline();   // public data first (fast), then again once the account is known: a dev's list also holds the private drafts
+    VelCloud.start();
+  }
+  window.VEL.goOnline = goOnline; goOnline();
 })();
